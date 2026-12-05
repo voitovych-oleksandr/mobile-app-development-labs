@@ -15,6 +15,7 @@ import 'package:mobile_labs/widgets/battery_indicator.dart';
 import 'package:mobile_labs/widgets/energy_flow_card.dart';
 import 'package:mobile_labs/widgets/offline_banner.dart';
 import 'package:mobile_labs/widgets/outage_form_dialog.dart';
+import 'package:mobile_labs/widgets/outage_list.dart';
 import 'package:mobile_labs/widgets/outage_schedule_bar.dart';
 import 'package:mobile_labs/widgets/output_card.dart';
 import 'package:mobile_labs/widgets/telemetry_card.dart';
@@ -196,38 +197,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      if (_isLoading)
-                        const Center(child: CircularProgressIndicator())
-                      else if (_outages.isEmpty)
-                        const Text('Записів немає')
-                      else
-                        ..._outages.map<Widget>(
-                          (OutageSlot slot) => Card(
-                            margin: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
-                            ),
-                            child: ListTile(
-                              title: Text(
-                                '${slot.startHour}:00 – ${slot.endHour}:00',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined),
-                                    tooltip: 'Редагувати',
-                                    onPressed: () => _openForm(slot),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline),
-                                    tooltip: 'Видалити',
-                                    onPressed: () => _delete(slot),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                      OutageList(
+                        outages: _outages,
+                        isLoading: _isLoading,
+                        onEdit: _openForm,
+                        onDelete: _delete,
+                      ),
                     ],
                   ),
                 ),
