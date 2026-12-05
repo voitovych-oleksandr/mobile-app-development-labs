@@ -2,25 +2,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
 import 'package:mobile_labs/domain/models/outage_slot.dart';
 
+/// Список відключень. Стан завантаження тримає OutagesSection.
 class OutageList extends StatelessWidget {
   const OutageList({
     required this.outages,
-    required this.isLoading,
     required this.onEdit,
     required this.onDelete,
     super.key,
   });
 
   final List<OutageSlot> outages;
-  final bool isLoading;
   final void Function(OutageSlot slot) onEdit;
   final void Function(OutageSlot slot) onDelete;
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
     if (outages.isEmpty) {
       return const Text('Записів немає');
     }

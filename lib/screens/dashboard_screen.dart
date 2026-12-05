@@ -28,9 +28,8 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  List<OutageSlot> _outages = const <OutageSlot>[];
-  bool _isLoading = true;
   late final DashboardMonitor _monitor;
+  late Future<List<OutageSlot>> _outagesFuture;
 
   @override
   void initState() {
@@ -40,7 +39,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       telemetrySource: widget.telemetrySource,
       onChanged: _onMonitorChanged,
     );
-    _load();
+    _outagesFuture = widget.outageRepository.getAll();
     unawaited(_monitor.start());
   }
 
@@ -54,41 +53,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _load() async {
-    final List<OutageSlot> items = await widget.outageRepository.getAll();
-    if (!mounted) return;
+  /// Новий Future змушує FutureBuilder перезапитати дані.
+  void _reload() {
     setState(() {
-      _outages = items;
-      _isLoading = false;
+      _outagesFuture = widget.outageRepository.getAll();
     });
   }
 
-  Future<void> _openForm(OutageSlot? existing) async {
+  /// Зміна на сервері. Помилку показуємо SnackBar, список лишається на місці.
+  Future<void> _change(Future<void> Function() action) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await action();
+    } on DomainException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!mounted) return;
+    _reload();
+  }
+
+  Future<void> _openForm(OutageSlot? existing) async {
     final OutageSlot? result = await showDialog<OutageSlot>(
       context: context,
       builder: (BuildContext context) => OutageFormDialog(initial: existing),
     );
     if (result == null) return;
-
-    try {
-      if (existing == null) {
-        await widget.outageRepository.add(result);
-      } else {
-        await widget.outageRepository.update(result);
-      }
-      if (!mounted) return;
-      await _load();
-    } on DomainException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-    }
+    await _change(
+      () => existing == null
+          ? widget.outageRepository.add(result)
+          : widget.outageRepository.update(result),
+    );
   }
 
-  Future<void> _delete(OutageSlot slot) async {
-    await widget.outageRepository.delete(slot.id);
-    if (!mounted) return;
-    await _load();
-  }
+  Future<void> _delete(OutageSlot slot) =>
+      _change(() => widget.outageRepository.delete(slot.id));
 
   @override
   Widget build(BuildContext context) {
@@ -104,9 +103,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: DashboardContent(
         monitor: _monitor,
-        outages: _outages,
-        isLoading: _isLoading,
+        outagesFuture: _outagesFuture,
         onAdd: () => _openForm(null),
+        onRetry: _reload,
         onEdit: _openForm,
         onDelete: _delete,
       ),
