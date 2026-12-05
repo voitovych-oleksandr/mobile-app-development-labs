@@ -11,11 +11,10 @@ import 'package:mobile_labs/domain/models/telemetry_reading.dart';
 import 'package:mobile_labs/domain/repositories/outage_repository.dart';
 import 'package:mobile_labs/domain/services/network_service.dart';
 import 'package:mobile_labs/domain/services/telemetry_source.dart';
-import 'package:mobile_labs/domain/validators/validators.dart';
-import 'package:mobile_labs/widgets/app_text_field.dart';
 import 'package:mobile_labs/widgets/battery_indicator.dart';
 import 'package:mobile_labs/widgets/energy_flow_card.dart';
 import 'package:mobile_labs/widgets/offline_banner.dart';
+import 'package:mobile_labs/widgets/outage_form_dialog.dart';
 import 'package:mobile_labs/widgets/outage_schedule_bar.dart';
 import 'package:mobile_labs/widgets/output_card.dart';
 import 'package:mobile_labs/widgets/telemetry_card.dart';
@@ -105,7 +104,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final OutageSlot? result = await showDialog<OutageSlot>(
       context: context,
-      builder: (BuildContext context) => _OutageFormDialog(initial: existing),
+      builder: (BuildContext context) => OutageFormDialog(initial: existing),
     );
     if (result == null) return;
 
@@ -237,103 +236,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _OutageFormDialog extends StatefulWidget {
-  const _OutageFormDialog({this.initial});
-
-  final OutageSlot? initial;
-
-  @override
-  State<_OutageFormDialog> createState() => _OutageFormDialogState();
-}
-
-class _OutageFormDialogState extends State<_OutageFormDialog> {
-  late final TextEditingController _startController;
-  late final TextEditingController _endController;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _startController = TextEditingController(
-      text: widget.initial?.startHour.toString() ?? '',
-    );
-    _endController = TextEditingController(
-      text: widget.initial?.endHour.toString() ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    _startController.dispose();
-    _endController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final int? start = int.tryParse(_startController.text);
-    final int? end = int.tryParse(_endController.text);
-
-    if (start == null || end == null) {
-      setState(() => _error = 'Введіть години цілими числами');
-      return;
-    }
-    final String? error = OutageValidator.range(start, end);
-    if (error != null) {
-      setState(() => _error = error);
-      return;
-    }
-
-    Navigator.of(context).pop(
-      OutageSlot(
-        id:
-            widget.initial?.id ??
-            DateTime.now().microsecondsSinceEpoch.toString(),
-        startHour: start,
-        endHour: end,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        widget.initial == null ? 'Нове відключення' : 'Редагувати відключення',
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AppTextField(
-            label: 'Початок (година)',
-            controller: _startController,
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            label: 'Кінець (година)',
-            controller: _endController,
-            keyboardType: TextInputType.number,
-          ),
-          if (_error != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Скасувати'),
-        ),
-        ElevatedButton(onPressed: _save, child: const Text('Зберегти')),
-      ],
     );
   }
 }
