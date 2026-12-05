@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_labs/core/app_colors.dart';
 import 'package:mobile_labs/core/app_routes.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
 import 'package:mobile_labs/data/mock_station.dart';
@@ -16,8 +15,10 @@ import 'package:mobile_labs/domain/validators/validators.dart';
 import 'package:mobile_labs/widgets/app_text_field.dart';
 import 'package:mobile_labs/widgets/battery_indicator.dart';
 import 'package:mobile_labs/widgets/energy_flow_card.dart';
+import 'package:mobile_labs/widgets/offline_banner.dart';
 import 'package:mobile_labs/widgets/outage_schedule_bar.dart';
 import 'package:mobile_labs/widgets/output_card.dart';
+import 'package:mobile_labs/widgets/telemetry_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -144,7 +145,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: Column(
         children: <Widget>[
-          if (!_online) const _OfflineBanner(),
+          if (!_online) const OfflineBanner(),
           Expanded(
             child: Center(
               child: SingleChildScrollView(
@@ -162,7 +163,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         consumptionWatts: station.consumptionWatts,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      _TelemetryCard(
+                      TelemetryCard(
                         connected: _mqttConnected,
                         reading: _lastReading,
                       ),
@@ -235,84 +236,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: AppColors.danger,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: const Row(
-        children: <Widget>[
-          Icon(Icons.wifi_off, color: AppColors.surface, size: 20),
-          SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              'Немає інтернету. Дані можуть бути застарілими.',
-              style: TextStyle(color: AppColors.surface),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TelemetryCard extends StatelessWidget {
-  const _TelemetryCard({required this.connected, required this.reading});
-
-  final bool connected;
-  final TelemetryReading? reading;
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-    final String? payload = reading?.payload;
-    final String status = connected
-        ? 'Брокер підключено'
-        : 'Немає підключення до брокера';
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Row(
-          children: <Widget>[
-            Icon(
-              Icons.thermostat,
-              size: 32,
-              color: connected ? AppColors.primary : AppColors.textSecondary,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('Температура (MQTT)', style: text.titleSmall),
-                  Text(
-                    payload == null ? 'Очікуємо дані' : '$payload °C',
-                    style: text.headlineSmall,
-                  ),
-                  Text(
-                    status,
-                    style: text.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
