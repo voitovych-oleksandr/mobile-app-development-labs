@@ -2,23 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_routes.dart';
-import 'package:mobile_labs/core/app_spacing.dart';
-import 'package:mobile_labs/data/mock_station.dart';
-import 'package:mobile_labs/data/power_station.dart';
 import 'package:mobile_labs/domain/errors/domain_exception.dart';
 import 'package:mobile_labs/domain/models/outage_slot.dart';
-import 'package:mobile_labs/domain/models/telemetry_reading.dart';
 import 'package:mobile_labs/domain/repositories/outage_repository.dart';
 import 'package:mobile_labs/domain/services/network_service.dart';
 import 'package:mobile_labs/domain/services/telemetry_source.dart';
-import 'package:mobile_labs/widgets/battery_indicator.dart';
-import 'package:mobile_labs/widgets/energy_flow_card.dart';
-import 'package:mobile_labs/widgets/offline_banner.dart';
+import 'package:mobile_labs/screens/dashboard_content.dart';
+import 'package:mobile_labs/screens/dashboard_monitor.dart';
 import 'package:mobile_labs/widgets/outage_form_dialog.dart';
-import 'package:mobile_labs/widgets/outage_list.dart';
-import 'package:mobile_labs/widgets/outage_schedule_bar.dart';
-import 'package:mobile_labs/widgets/output_card.dart';
-import 'package:mobile_labs/widgets/telemetry_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -39,27 +30,28 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   List<OutageSlot> _outages = const <OutageSlot>[];
   bool _isLoading = true;
-
-  bool _online = true;
-  bool _mqttConnected = false;
-  TelemetryReading? _lastReading;
-
-  StreamSubscription<TelemetryReading>? _readingSub;
-  StreamSubscription<bool>? _networkSub;
+  late final DashboardMonitor _monitor;
 
   @override
   void initState() {
     super.initState();
+    _monitor = DashboardMonitor(
+      networkService: widget.networkService,
+      telemetrySource: widget.telemetrySource,
+      onChanged: _onMonitorChanged,
+    );
     _load();
-    unawaited(_startMonitoring());
+    unawaited(_monitor.start());
   }
 
   @override
   void dispose() {
-    _readingSub?.cancel();
-    _networkSub?.cancel();
-    unawaited(widget.telemetrySource.disconnect());
+    _monitor.dispose();
     super.dispose();
+  }
+
+  void _onMonitorChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -69,36 +61,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _outages = items;
       _isLoading = false;
     });
-  }
-
-  Future<void> _startMonitoring() async {
-    _readingSub = widget.telemetrySource.readings.listen(_onReading);
-    _networkSub = widget.networkService.onlineChanges.listen(_onNetworkChanged);
-
-    // Потік мережі не надсилає поточний стан, тому читаємо його разово.
-    final bool online = await widget.networkService.isOnline();
-    if (!mounted) return;
-    await _onNetworkChanged(online);
-  }
-
-  void _onReading(TelemetryReading reading) {
-    if (!mounted) return;
-    setState(() => _lastReading = reading);
-  }
-
-  Future<void> _onNetworkChanged(bool online) async {
-    if (!mounted) return;
-    setState(() => _online = online);
-
-    if (online) {
-      final bool connected = await widget.telemetrySource.connect();
-      if (!mounted) return;
-      setState(() => _mqttConnected = connected);
-    } else {
-      await widget.telemetrySource.disconnect();
-      if (!mounted) return;
-      setState(() => _mqttConnected = false);
-    }
   }
 
   Future<void> _openForm(OutageSlot? existing) async {
@@ -130,9 +92,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const PowerStation station = MockStation.station;
-    final TextTheme text = Theme.of(context).textTheme;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('PowerPlan'),
@@ -143,73 +102,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: <Widget>[
-          if (!_online) const OfflineBanner(),
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      BatteryIndicator(percent: station.batteryPercent),
-                      const SizedBox(height: AppSpacing.md),
-                      EnergyFlowCard(
-                        inputWatts: station.inputWatts,
-                        outputWatts: station.outputWatts,
-                        consumptionWatts: station.consumptionWatts,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TelemetryCard(
-                        connected: _mqttConnected,
-                        reading: _lastReading,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Text('Виходи станції', style: text.titleMedium),
-                      const SizedBox(height: AppSpacing.sm),
-                      ...station.outputs.map<Widget>(
-                        (OutputPort port) => Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: OutputCard(
-                            name: port.name,
-                            subtitle: port.subtitle,
-                            icon: port.icon,
-                            initiallyOn: port.isOn,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      OutageScheduleBar(outages: _outages),
-                      const SizedBox(height: AppSpacing.lg),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text('Відключення', style: text.titleMedium),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.add),
-                            tooltip: 'Додати',
-                            onPressed: () => _openForm(null),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      OutageList(
-                        outages: _outages,
-                        isLoading: _isLoading,
-                        onEdit: _openForm,
-                        onDelete: _delete,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      body: DashboardContent(
+        monitor: _monitor,
+        outages: _outages,
+        isLoading: _isLoading,
+        onAdd: () => _openForm(null),
+        onEdit: _openForm,
+        onDelete: _delete,
       ),
     );
   }
