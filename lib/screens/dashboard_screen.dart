@@ -38,6 +38,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       networkService: widget.networkService,
       telemetrySource: widget.telemetrySource,
       onChanged: _onMonitorChanged,
+      onReconnected: _reload,
     );
     _outagesFuture = widget.outageRepository.getAll();
     unawaited(_monitor.start());
@@ -54,6 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   /// Новий Future змушує FutureBuilder перезапитати дані.
+  /// Поки йде запит, старі дані лишаються на екрані.
   void _reload() {
     setState(() {
       _outagesFuture = widget.outageRepository.getAll();
