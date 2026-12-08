@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_routes.dart';
 import 'package:mobile_labs/core/app_theme.dart';
+import 'package:mobile_labs/data/api/api_client.dart';
+import 'package:mobile_labs/data/cached_outage_repository.dart';
 import 'package:mobile_labs/data/connectivity_network_service.dart';
 import 'package:mobile_labs/data/local_auth_repository.dart';
 import 'package:mobile_labs/data/local_outage_repository.dart';
 import 'package:mobile_labs/data/mqtt_telemetry_source.dart';
+import 'package:mobile_labs/data/remote_outage_repository.dart';
 import 'package:mobile_labs/data/secure_session_store.dart';
 import 'package:mobile_labs/domain/models/user.dart';
 import 'package:mobile_labs/domain/repositories/auth_repository.dart';
@@ -28,10 +31,16 @@ Future<void> main() async {
   // Сесію відновлюємо без перевірки мережі: офлайн автологін дозволено.
   final User? restored = await authRepository.restoreSession();
 
+  // Складання залежностей тільки тут: UI бачить лише OutageRepository.
+  final OutageRepository outageRepository = CachedOutageRepository(
+    remote: RemoteOutageRepository(ApiClient()),
+    cache: LocalOutageRepository(prefs),
+  );
+
   runApp(
     PowerPlanApp(
       authRepository: authRepository,
-      outageRepository: LocalOutageRepository(prefs),
+      outageRepository: outageRepository,
       networkService: ConnectivityNetworkService(),
       telemetrySource: MqttTelemetrySource(),
       initialRoute: restored == null ? AppRoutes.login : AppRoutes.dashboard,
