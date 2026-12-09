@@ -35,9 +35,12 @@ class OutagesCubit extends Cubit<OutagesState> {
     }
   }
 
-  /// Скидаємо попередню помилку, щоб однакова помилка знову змінила стан.
+  /// Помилку скидаємо лише якщо вона є, щоб не було зайвих станів.
+  /// Однакова помилка двічі поспіль все одно змінить стан.
   Future<void> _mutate(Future<void> Function() action) async {
-    emit(state.copyWith(clearActionError: true));
+    if (state.actionError != null) {
+      emit(state.copyWith(clearActionError: true));
+    }
     try {
       await action();
     } on DomainException catch (e) {
