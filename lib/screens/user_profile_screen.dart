@@ -6,6 +6,7 @@ import 'package:mobile_labs/core/app_spacing.dart';
 import 'package:mobile_labs/logic/auth/auth_cubit.dart';
 import 'package:mobile_labs/logic/auth/auth_state.dart';
 import 'package:mobile_labs/logic/station/station_cubit.dart';
+import 'package:mobile_labs/logic/station/station_state.dart';
 import 'package:mobile_labs/widgets/primary_button.dart';
 
 class UserProfileScreen extends StatelessWidget {
@@ -42,13 +43,11 @@ class UserProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String stationName = context.read<StationCubit>().state.station.name;
-
     return BlocListener<AuthCubit, AuthState>(
       listener: _onStateChanged,
       child: BlocBuilder<AuthCubit, AuthState>(
-        builder: (BuildContext context, AuthState state) {
-          final user = state.user;
+        builder: (BuildContext context, AuthState authState) {
+          final user = authState.user;
           return Scaffold(
             appBar: AppBar(title: const Text('Профіль')),
             body: Center(
@@ -78,10 +77,14 @@ class UserProfileScreen extends StatelessWidget {
                         label: 'Email',
                         value: user?.email ?? '—',
                       ),
-                      _ProfileTile(
-                        icon: Icons.bolt,
-                        label: 'Станція',
-                        value: stationName,
+                      BlocBuilder<StationCubit, StationState>(
+                        builder: (BuildContext context, StationState state) {
+                          return _ProfileTile(
+                            icon: Icons.bolt,
+                            label: 'Станція',
+                            value: state.station.name,
+                          );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       PrimaryButton(
