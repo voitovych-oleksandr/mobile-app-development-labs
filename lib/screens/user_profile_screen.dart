@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_colors.dart';
 import 'package:mobile_labs/core/app_routes.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
-import 'package:mobile_labs/data/mock_station.dart';
 import 'package:mobile_labs/logic/auth/auth_cubit.dart';
 import 'package:mobile_labs/logic/auth/auth_state.dart';
+import 'package:mobile_labs/logic/station/station_cubit.dart';
 import 'package:mobile_labs/widgets/primary_button.dart';
 
 class UserProfileScreen extends StatelessWidget {
@@ -42,6 +42,8 @@ class UserProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String stationName = context.read<StationCubit>().state.station.name;
+
     return BlocListener<AuthCubit, AuthState>(
       listener: _onStateChanged,
       child: BlocBuilder<AuthCubit, AuthState>(
@@ -79,7 +81,7 @@ class UserProfileScreen extends StatelessWidget {
                       _ProfileTile(
                         icon: Icons.bolt,
                         label: 'Станція',
-                        value: MockStation.station.name,
+                        value: stationName,
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       PrimaryButton(

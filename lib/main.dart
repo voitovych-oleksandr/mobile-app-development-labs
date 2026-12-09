@@ -9,6 +9,7 @@ import 'package:mobile_labs/domain/repositories/outage_repository.dart';
 import 'package:mobile_labs/domain/services/network_service.dart';
 import 'package:mobile_labs/domain/services/telemetry_source.dart';
 import 'package:mobile_labs/logic/auth/auth_cubit.dart';
+import 'package:mobile_labs/logic/station/station_cubit.dart';
 import 'package:mobile_labs/screens/dashboard_screen.dart';
 import 'package:mobile_labs/screens/login_screen.dart';
 import 'package:mobile_labs/screens/registration_screen.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
   runApp(
     PowerPlanApp(
       authCubit: getIt<AuthCubit>(),
+      stationCubit: getIt<StationCubit>(),
       outageRepository: getIt<OutageRepository>(),
       networkService: getIt<NetworkService>(),
       telemetrySource: getIt<TelemetrySource>(),
@@ -38,6 +40,7 @@ Future<void> main() async {
 class PowerPlanApp extends StatelessWidget {
   const PowerPlanApp({
     required this.authCubit,
+    required this.stationCubit,
     required this.outageRepository,
     required this.networkService,
     required this.telemetrySource,
@@ -46,6 +49,7 @@ class PowerPlanApp extends StatelessWidget {
   });
 
   final AuthCubit authCubit;
+  final StationCubit stationCubit;
   final OutageRepository outageRepository;
   final NetworkService networkService;
   final TelemetrySource telemetrySource;
@@ -55,23 +59,26 @@ class PowerPlanApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<AuthCubit>.value(
       value: authCubit,
-      child: MaterialApp(
-        title: 'PowerPlan',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        initialRoute: initialRoute,
-        routes: <String, WidgetBuilder>{
-          AppRoutes.login: (BuildContext context) => const LoginScreen(),
-          AppRoutes.registration: (BuildContext context) =>
-              const RegistrationScreen(),
-          AppRoutes.dashboard: (BuildContext context) => DashboardScreen(
-            outageRepository: outageRepository,
-            networkService: networkService,
-            telemetrySource: telemetrySource,
-          ),
-          AppRoutes.profile: (BuildContext context) =>
-              const UserProfileScreen(),
-        },
+      child: BlocProvider<StationCubit>.value(
+        value: stationCubit,
+        child: MaterialApp(
+          title: 'PowerPlan',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          initialRoute: initialRoute,
+          routes: <String, WidgetBuilder>{
+            AppRoutes.login: (BuildContext context) => const LoginScreen(),
+            AppRoutes.registration: (BuildContext context) =>
+                const RegistrationScreen(),
+            AppRoutes.dashboard: (BuildContext context) => DashboardScreen(
+              outageRepository: outageRepository,
+              networkService: networkService,
+              telemetrySource: telemetrySource,
+            ),
+            AppRoutes.profile: (BuildContext context) =>
+                const UserProfileScreen(),
+          },
+        ),
       ),
     );
   }
