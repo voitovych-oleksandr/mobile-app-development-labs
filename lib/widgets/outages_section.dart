@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
+import 'package:mobile_labs/domain/models/outage_draft.dart';
 import 'package:mobile_labs/domain/models/outage_slot.dart';
 import 'package:mobile_labs/logic/outages/outages_cubit.dart';
 import 'package:mobile_labs/logic/outages/outages_state.dart';
@@ -9,23 +10,18 @@ import 'package:mobile_labs/widgets/outage_list.dart';
 import 'package:mobile_labs/widgets/outage_schedule_bar.dart';
 
 /// Розділ відключень. Дані приходять зі OutagesCubit. Віджет лише надсилає
-/// події (load, add, update, delete) і показує стан.
+/// події (load, save, delete) і показує стан.
 class OutagesSection extends StatelessWidget {
   const OutagesSection({super.key});
 
   Future<void> _openForm(BuildContext context, OutageSlot? existing) async {
-    final OutageSlot? result = await showDialog<OutageSlot>(
+    final OutageDraft? draft = await showDialog<OutageDraft>(
       context: context,
       builder: (BuildContext dialogContext) =>
           OutageFormDialog(initial: existing),
     );
-    if (result == null || !context.mounted) return;
-    final OutagesCubit cubit = context.read<OutagesCubit>();
-    if (existing == null) {
-      await cubit.add(result);
-    } else {
-      await cubit.update(result);
-    }
+    if (draft == null || !context.mounted) return;
+    await context.read<OutagesCubit>().save(draft);
   }
 
   void _onActionError(BuildContext context, OutagesState state) {

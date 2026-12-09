@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
+import 'package:mobile_labs/domain/models/outage_draft.dart';
 import 'package:mobile_labs/domain/models/outage_slot.dart';
-import 'package:mobile_labs/domain/validators/validators.dart';
 import 'package:mobile_labs/widgets/app_text_field.dart';
 
+/// StatefulWidget лише для TextEditingController (дозволений виняток).
 class OutageFormDialog extends StatefulWidget {
   const OutageFormDialog({this.initial, super.key});
 
@@ -16,7 +17,6 @@ class OutageFormDialog extends StatefulWidget {
 class _OutageFormDialogState extends State<OutageFormDialog> {
   late final TextEditingController _startController;
   late final TextEditingController _endController;
-  String? _error;
 
   @override
   void initState() {
@@ -37,26 +37,11 @@ class _OutageFormDialogState extends State<OutageFormDialog> {
   }
 
   void _save() {
-    final int? start = int.tryParse(_startController.text);
-    final int? end = int.tryParse(_endController.text);
-
-    if (start == null || end == null) {
-      setState(() => _error = 'Введіть години цілими числами');
-      return;
-    }
-    final String? error = OutageValidator.range(start, end);
-    if (error != null) {
-      setState(() => _error = error);
-      return;
-    }
-
     Navigator.of(context).pop(
-      OutageSlot(
-        id:
-            widget.initial?.id ??
-            DateTime.now().microsecondsSinceEpoch.toString(),
-        startHour: start,
-        endHour: end,
+      OutageDraft(
+        id: widget.initial?.id,
+        start: _startController.text,
+        end: _endController.text,
       ),
     );
   }
@@ -81,13 +66,6 @@ class _OutageFormDialogState extends State<OutageFormDialog> {
             controller: _endController,
             keyboardType: TextInputType.number,
           ),
-          if (_error != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
         ],
       ),
       actions: <Widget>[
