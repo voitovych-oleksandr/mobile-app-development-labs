@@ -1,17 +1,16 @@
-import 'dart:async';
-
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_routes.dart';
-import 'package:mobile_labs/domain/errors/domain_exception.dart';
-import 'package:mobile_labs/domain/models/outage_slot.dart';
 import 'package:mobile_labs/domain/repositories/outage_repository.dart';
 import 'package:mobile_labs/domain/services/network_service.dart';
 import 'package:mobile_labs/domain/services/telemetry_source.dart';
+import 'package:mobile_labs/logic/connectivity/connectivity_cubit.dart';
+import 'package:mobile_labs/logic/outages/outages_cubit.dart';
 import 'package:mobile_labs/screens/dashboard_content.dart';
-import 'package:mobile_labs/screens/dashboard_monitor.dart';
-import 'package:mobile_labs/widgets/outage_form_dialog.dart';
 
-class DashboardScreen extends StatefulWidget {
+/// Кубіти створюються разом з екраном і закриваються при виході з нього.
+/// Закриття ConnectivityCubit відключає MQTT.
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     required this.outageRepository,
     required this.networkService,
@@ -24,92 +23,27 @@ class DashboardScreen extends StatefulWidget {
   final TelemetrySource telemetrySource;
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends State<DashboardScreen> {
-  late final DashboardMonitor _monitor;
-  late Future<List<OutageSlot>> _outagesFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _monitor = DashboardMonitor(
-      networkService: widget.networkService,
-      telemetrySource: widget.telemetrySource,
-      onChanged: _onMonitorChanged,
-      onReconnected: _reload,
-    );
-    _outagesFuture = widget.outageRepository.getAll();
-    unawaited(_monitor.start());
-  }
-
-  @override
-  void dispose() {
-    _monitor.dispose();
-    super.dispose();
-  }
-
-  void _onMonitorChanged() {
-    if (mounted) setState(() {});
-  }
-
-  /// Новий Future змушує FutureBuilder перезапитати дані.
-  /// Поки йде запит, старі дані лишаються на екрані.
-  void _reload() {
-    setState(() {
-      _outagesFuture = widget.outageRepository.getAll();
-    });
-  }
-
-  /// Зміна на сервері. Помилку показуємо SnackBar, список лишається на місці.
-  Future<void> _change(Future<void> Function() action) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    try {
-      await action();
-    } on DomainException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      return;
-    }
-    if (!mounted) return;
-    _reload();
-  }
-
-  Future<void> _openForm(OutageSlot? existing) async {
-    final OutageSlot? result = await showDialog<OutageSlot>(
-      context: context,
-      builder: (BuildContext context) => OutageFormDialog(initial: existing),
-    );
-    if (result == null) return;
-    await _change(
-      () => existing == null
-          ? widget.outageRepository.add(result)
-          : widget.outageRepository.update(result),
-    );
-  }
-
-  Future<void> _delete(OutageSlot slot) =>
-      _change(() => widget.outageRepository.delete(slot.id));
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('PowerPlan'),
-        actions: <Widget>[
-          IconButton(
-            icon: const Icon(Icons.person),
-            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.profile),
+    return BlocProvider<OutagesCubit>(
+      create: (_) => OutagesCubit(repository: outageRepository)..load(),
+      child: BlocProvider<ConnectivityCubit>(
+        create: (_) => ConnectivityCubit(
+          networkService: networkService,
+          telemetrySource: telemetrySource,
+        )..start(),
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('PowerPlan'),
+            actions: <Widget>[
+              IconButton(
+                icon: const Icon(Icons.person),
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRoutes.profile),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: DashboardContent(
-        monitor: _monitor,
-        outagesFuture: _outagesFuture,
-        onAdd: () => _openForm(null),
-        onRetry: _reload,
-        onEdit: _openForm,
-        onDelete: _delete,
+          body: const DashboardContent(),
+        ),
       ),
     );
   }

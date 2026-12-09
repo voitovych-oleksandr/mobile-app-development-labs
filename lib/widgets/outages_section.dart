@@ -1,75 +1,90 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
-import 'package:mobile_labs/domain/errors/domain_exception.dart';
+import 'package:mobile_labs/domain/models/outage_draft.dart';
 import 'package:mobile_labs/domain/models/outage_slot.dart';
+import 'package:mobile_labs/logic/outages/outages_cubit.dart';
+import 'package:mobile_labs/logic/outages/outages_state.dart';
+import 'package:mobile_labs/widgets/outage_form_dialog.dart';
 import 'package:mobile_labs/widgets/outage_list.dart';
 import 'package:mobile_labs/widgets/outage_schedule_bar.dart';
 
-/// Розділ відключень. Стани Loading, Success і Error показує FutureBuilder:
-/// екран передає лише Future і колбеки.
+/// Розділ відключень. Дані приходять зі OutagesCubit. Віджет лише надсилає
+/// події (load, save, delete) і показує стан.
 class OutagesSection extends StatelessWidget {
-  const OutagesSection({
-    required this.future,
-    required this.onAdd,
-    required this.onRetry,
-    required this.onEdit,
-    required this.onDelete,
-    super.key,
-  });
+  const OutagesSection({super.key});
 
-  final Future<List<OutageSlot>> future;
-  final VoidCallback onAdd;
-  final VoidCallback onRetry;
-  final void Function(OutageSlot slot) onEdit;
-  final void Function(OutageSlot slot) onDelete;
+  Future<void> _openForm(BuildContext context, OutageSlot? existing) async {
+    final OutageDraft? draft = await showDialog<OutageDraft>(
+      context: context,
+      builder: (BuildContext dialogContext) =>
+          OutageFormDialog(initial: existing),
+    );
+    if (draft == null || !context.mounted) return;
+    await context.read<OutagesCubit>().save(draft);
+  }
+
+  void _onActionError(BuildContext context, OutagesState state) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(state.actionError ?? '')));
+  }
 
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
 
-    return FutureBuilder<List<OutageSlot>>(
-      future: future,
-      builder: (BuildContext context, AsyncSnapshot<List<OutageSlot>> snap) {
-        final List<OutageSlot>? outages = snap.data;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (outages != null) ...<Widget>[
-              OutageScheduleBar(outages: outages),
-              const SizedBox(height: AppSpacing.lg),
-            ],
-            Row(
-              children: <Widget>[
-                Expanded(child: Text('Відключення', style: text.titleMedium)),
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Додати',
-                  onPressed: onAdd,
-                ),
+    return BlocListener<OutagesCubit, OutagesState>(
+      listenWhen: (OutagesState prev, OutagesState curr) =>
+          curr.actionError != null,
+      listener: _onActionError,
+      child: BlocBuilder<OutagesCubit, OutagesState>(
+        builder: (BuildContext context, OutagesState state) {
+          final List<OutageSlot>? outages = state.outages;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (outages != null) ...<Widget>[
+                OutageScheduleBar(outages: outages),
+                const SizedBox(height: AppSpacing.lg),
               ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _body(snap),
-          ],
-        );
-      },
+              Row(
+                children: <Widget>[
+                  Expanded(child: Text('Відключення', style: text.titleMedium)),
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: 'Додати',
+                    onPressed: () => _openForm(context, null),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _body(context, state),
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Widget _body(AsyncSnapshot<List<OutageSlot>> snap) {
-    final List<OutageSlot>? outages = snap.data;
+  Widget _body(BuildContext context, OutagesState state) {
+    final List<OutageSlot>? outages = state.outages;
     if (outages != null) {
-      return OutageList(outages: outages, onEdit: onEdit, onDelete: onDelete);
+      return OutageList(
+        outages: outages,
+        onEdit: (OutageSlot slot) => _openForm(context, slot),
+        onDelete: (OutageSlot slot) =>
+            context.read<OutagesCubit>().delete(slot.id),
+      );
     }
-    if (snap.hasError) {
-      return _ErrorView(message: _messageFor(snap.error), onRetry: onRetry);
+    final String? error = state.loadError;
+    if (error != null) {
+      return _ErrorView(
+        message: error,
+        onRetry: () => context.read<OutagesCubit>().load(),
+      );
     }
     return const Center(child: CircularProgressIndicator());
   }
-
-  String _messageFor(Object? error) => error is DomainException
-      ? error.message
-      : 'Не вдалося завантажити відключення.';
 }
 
 class _ErrorView extends StatelessWidget {
