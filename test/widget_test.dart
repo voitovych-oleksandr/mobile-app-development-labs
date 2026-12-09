@@ -7,6 +7,7 @@ import 'package:mobile_labs/data/local_auth_repository.dart';
 import 'package:mobile_labs/data/local_outage_repository.dart';
 import 'package:mobile_labs/data/mqtt_telemetry_source.dart';
 import 'package:mobile_labs/data/remote_outage_repository.dart';
+import 'package:mobile_labs/logic/auth/auth_cubit.dart';
 import 'package:mobile_labs/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +20,14 @@ void main() {
       SharedPreferences.getInstance,
     ))!;
 
+    final LocalAuthRepository auth = LocalAuthRepository(
+      prefs,
+      MemorySessionStore(),
+    );
+    final AuthCubit cubit = AuthCubit(
+      authRepository: auth,
+      networkService: ConnectivityNetworkService(),
+    );
     final CachedOutageRepository outages = CachedOutageRepository(
       remote: RemoteOutageRepository(ApiClient()),
       cache: LocalOutageRepository(prefs),
@@ -26,7 +35,7 @@ void main() {
 
     await tester.pumpWidget(
       PowerPlanApp(
-        authRepository: LocalAuthRepository(prefs, MemorySessionStore()),
+        authCubit: cubit,
         outageRepository: outages,
         networkService: ConnectivityNetworkService(),
         telemetrySource: MqttTelemetrySource(),

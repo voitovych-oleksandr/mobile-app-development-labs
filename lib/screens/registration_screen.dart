@@ -1,16 +1,15 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
-import 'package:mobile_labs/domain/errors/domain_exception.dart';
-import 'package:mobile_labs/domain/repositories/auth_repository.dart';
-import 'package:mobile_labs/domain/validators/validators.dart';
+import 'package:mobile_labs/logic/auth/auth_cubit.dart';
+import 'package:mobile_labs/logic/auth/auth_state.dart';
 import 'package:mobile_labs/widgets/app_text_field.dart';
 import 'package:mobile_labs/widgets/auth_layout.dart';
 import 'package:mobile_labs/widgets/primary_button.dart';
 
+/// StatefulWidget тут лише для TextEditingController (дозволений виняток).
 class RegistrationScreen extends StatefulWidget {
-  const RegistrationScreen({required this.authRepository, super.key});
-
-  final AuthRepository authRepository;
+  const RegistrationScreen({super.key});
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -22,18 +21,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
 
-  String? _nameError;
-  String? _emailError;
-  String? _passwordError;
-  String? _confirmError;
-  bool _isLoading = false;
-
-  bool get _hasErrors =>
-      _nameError != null ||
-      _emailError != null ||
-      _passwordError != null ||
-      _confirmError != null;
-
   @override
   void dispose() {
     _nameController.dispose();
@@ -43,91 +30,88 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final String name = _nameController.text;
-    final String email = _emailController.text;
-    final String password = _passwordController.text;
-    final String confirm = _confirmController.text;
+  void _submit() {
+    context.read<AuthCubit>().register(
+      name: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+      confirm: _confirmController.text,
+    );
+  }
 
-    setState(() {
-      _nameError = AuthValidator.name(name);
-      _emailError = AuthValidator.email(email);
-      _passwordError = AuthValidator.password(password);
-      _confirmError = AuthValidator.confirmPassword(password, confirm);
-    });
-    if (_hasErrors) return;
-
-    final NavigatorState navigator = Navigator.of(context);
+  void _onStateChanged(BuildContext context, AuthState state) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-
-    setState(() => _isLoading = true);
-    try {
-      await widget.authRepository.register(
-        name: name,
-        email: email,
-        password: password,
-      );
+    if (state.status == AuthStatus.registered) {
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Акаунт створено. Увійдіть у застосунок.'),
         ),
       );
-      navigator.pop();
-    } on DomainException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      Navigator.of(context).pop();
+    } else if (state.status == AuthStatus.failure) {
+      messenger.showSnackBar(SnackBar(content: Text(state.message ?? '')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AuthLayout(
-      title: 'Реєстрація',
-      children: <Widget>[
-        AppTextField(
-          label: "Ім'я",
-          icon: Icons.person_outline,
-          controller: _nameController,
-          errorText: _nameError,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          label: 'Email',
-          hint: 'name@example.com',
-          icon: Icons.email_outlined,
-          keyboardType: TextInputType.emailAddress,
-          controller: _emailController,
-          errorText: _emailError,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          label: 'Пароль',
-          icon: Icons.lock_outline,
-          obscureText: true,
-          controller: _passwordController,
-          errorText: _passwordError,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          label: 'Підтвердіть пароль',
-          icon: Icons.lock_outline,
-          obscureText: true,
-          controller: _confirmController,
-          errorText: _confirmError,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        PrimaryButton(
-          label: 'Створити акаунт',
-          icon: Icons.person_add,
-          isLoading: _isLoading,
-          onPressed: _submit,
-        ),
-        TextButton(
-          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-          child: const Text('Вже є акаунт? Увійти'),
-        ),
-      ],
+    return BlocListener<AuthCubit, AuthState>(
+      listener: _onStateChanged,
+      child: BlocBuilder<AuthCubit, AuthState>(
+        builder: (BuildContext context, AuthState state) {
+          final AuthFieldErrors errors = state.fieldErrors;
+          return AuthLayout(
+            title: 'Реєстрація',
+            children: <Widget>[
+              AppTextField(
+                label: "Ім'я",
+                icon: Icons.person_outline,
+                controller: _nameController,
+                errorText: errors.name,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                label: 'Email',
+                hint: 'name@example.com',
+                icon: Icons.email_outlined,
+                keyboardType: TextInputType.emailAddress,
+                controller: _emailController,
+                errorText: errors.email,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                label: 'Пароль',
+                icon: Icons.lock_outline,
+                obscureText: true,
+                controller: _passwordController,
+                errorText: errors.password,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppTextField(
+                label: 'Підтвердіть пароль',
+                icon: Icons.lock_outline,
+                obscureText: true,
+                controller: _confirmController,
+                errorText: errors.confirmPassword,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              PrimaryButton(
+                label: 'Створити акаунт',
+                icon: Icons.person_add,
+                isLoading: state.isLoading,
+                onPressed: _submit,
+              ),
+              TextButton(
+                onPressed: state.isLoading
+                    ? null
+                    : () => Navigator.of(context).pop(),
+                child: const Text('Вже є акаунт? Увійти'),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

@@ -1,15 +1,15 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_labs/core/app_colors.dart';
 import 'package:mobile_labs/core/app_routes.dart';
 import 'package:mobile_labs/core/app_spacing.dart';
 import 'package:mobile_labs/data/mock_station.dart';
-import 'package:mobile_labs/domain/repositories/auth_repository.dart';
+import 'package:mobile_labs/logic/auth/auth_cubit.dart';
+import 'package:mobile_labs/logic/auth/auth_state.dart';
 import 'package:mobile_labs/widgets/primary_button.dart';
 
 class UserProfileScreen extends StatelessWidget {
-  const UserProfileScreen({required this.authRepository, super.key});
-
-  final AuthRepository authRepository;
+  const UserProfileScreen({super.key});
 
   Future<void> _confirmLogout(BuildContext context) async {
     final bool? confirmed = await showDialog<bool>(
@@ -30,9 +30,11 @@ class UserProfileScreen extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
+    await context.read<AuthCubit>().signOut();
+  }
 
-    await authRepository.signOut();
-    if (!context.mounted) return;
+  void _onStateChanged(BuildContext context, AuthState state) {
+    if (state.status != AuthStatus.unauthenticated) return;
     Navigator.of(
       context,
     ).pushNamedAndRemoveUntil(AppRoutes.login, (Route<dynamic> route) => false);
@@ -40,48 +42,58 @@ class UserProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = authRepository.currentUser;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Профіль')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              children: <Widget>[
-                const CircleAvatar(
-                  radius: 40,
-                  backgroundColor: AppColors.primary,
-                  child: Icon(Icons.person, size: 40, color: AppColors.surface),
+    return BlocListener<AuthCubit, AuthState>(
+      listener: _onStateChanged,
+      child: BlocBuilder<AuthCubit, AuthState>(
+        builder: (BuildContext context, AuthState state) {
+          final user = state.user;
+          return Scaffold(
+            appBar: AppBar(title: const Text('Профіль')),
+            body: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    children: <Widget>[
+                      const CircleAvatar(
+                        radius: 40,
+                        backgroundColor: AppColors.primary,
+                        child: Icon(
+                          Icons.person,
+                          size: 40,
+                          color: AppColors.surface,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        user?.name ?? 'Гість',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      _ProfileTile(
+                        icon: Icons.mail_outline,
+                        label: 'Email',
+                        value: user?.email ?? '—',
+                      ),
+                      _ProfileTile(
+                        icon: Icons.bolt,
+                        label: 'Станція',
+                        value: MockStation.station.name,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      PrimaryButton(
+                        label: 'Вийти',
+                        icon: Icons.logout,
+                        onPressed: () => _confirmLogout(context),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  user?.name ?? 'Гість',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _ProfileTile(
-                  icon: Icons.mail_outline,
-                  label: 'Email',
-                  value: user?.email ?? '—',
-                ),
-                _ProfileTile(
-                  icon: Icons.bolt,
-                  label: 'Станція',
-                  value: MockStation.station.name,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                PrimaryButton(
-                  label: 'Вийти',
-                  icon: Icons.logout,
-                  onPressed: () => _confirmLogout(context),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
