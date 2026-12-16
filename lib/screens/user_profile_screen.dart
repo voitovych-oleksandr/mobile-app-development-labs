@@ -8,6 +8,7 @@ import 'package:mobile_labs/logic/auth/auth_state.dart';
 import 'package:mobile_labs/logic/station/station_cubit.dart';
 import 'package:mobile_labs/logic/station/station_state.dart';
 import 'package:mobile_labs/widgets/primary_button.dart';
+import 'package:my_flashlight_plugin/my_flashlight_plugin.dart';
 
 class UserProfileScreen extends StatelessWidget {
   const UserProfileScreen({super.key});
@@ -32,6 +33,22 @@ class UserProfileScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     await context.read<AuthCubit>().signOut();
+  }
+
+  /// Секретний тригер: вмикає ліхтарик через плагін.
+  /// На платформах без підтримки показує попередження, а не падає.
+  Future<void> _triggerFlashlight(BuildContext context) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final bool isOn = await MyFlashlightPlugin.toggle();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(isOn ? 'Ліхтарик увімкнено' : 'Ліхтарик вимкнено'),
+        ),
+      );
+    } on FlashlightException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   void _onStateChanged(BuildContext context, AuthState state) {
@@ -79,10 +96,13 @@ class UserProfileScreen extends StatelessWidget {
                       ),
                       BlocBuilder<StationCubit, StationState>(
                         builder: (BuildContext context, StationState state) {
-                          return _ProfileTile(
-                            icon: Icons.bolt,
-                            label: 'Станція',
-                            value: state.station.name,
+                          return GestureDetector(
+                            onLongPress: () => _triggerFlashlight(context),
+                            child: _ProfileTile(
+                              icon: Icons.bolt,
+                              label: 'Станція',
+                              value: state.station.name,
+                            ),
                           );
                         },
                       ),
